@@ -54,8 +54,6 @@ namespace SortColonistBar.Patches
     [HarmonyPatch("HandleClicks")]
     internal class ColonistBarColonistDrawer_HandleClicks_Patches
     {
-        private static bool mousePressed = false;
-
         [HarmonyPrefix]
         public static bool Prefix(Rect rect, Pawn colonist, int reorderableGroup)
         {
@@ -76,25 +74,21 @@ namespace SortColonistBar.Patches
                 Log.Message(nameof(StatDefOf.MarketValue) + ": " + colonist.GetStatValue(StatDefOf.MarketValue));
             }
 #endif
-            if (Event.current.type != EventType.MouseDrag
-             && Event.current.button == 1
-             && Event.current.clickCount == 1)
+            // RimWorld 1.7 (Waylith engine) resets Event.button and Event.clickCount to 0
+            // on every Layout/Repaint event, so tracking the right click from MouseDown
+            // to MouseUp no longer works: the flag was cleared before MouseUp arrived.
+            // Open the menu on the right-button MouseDown instead, like vanilla does.
+            Event ev = Event.current;
+            if (ev.type == EventType.MouseDown
+                && ev.button == 1
+                && Mouse.IsOver(rect))
             {
-                if (Event.current.type == EventType.MouseDown)
-                {
-                    mousePressed = true;
-                }
-                if (Event.current.type == EventType.MouseUp
-                    && mousePressed
-                    && Mouse.IsOver(rect))
+                if (!Find.WindowStack.IsOpen(Tools.LabelMenu))
                 {
                     Find.WindowStack.Add(Tools.LabelMenu);
-                    return false;
                 }
-            }
-            else
-            {
-                mousePressed = false;
+                ev.Use();
+                return false;
             }
             return true;
         }
